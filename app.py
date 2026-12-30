@@ -952,21 +952,18 @@ def load_pipeline():
 
 
 def get_api_keys():
-    groq_key = st.session_state.get("groq_key_input", "") or os.getenv("GROQ_API_KEY", "")
-    try:
-        if not groq_key:
-            groq_key = st.secrets.get("GROQ_API_KEY", "")
-    except Exception:
-        pass
+    """Read keys from the server only. Never pass them to a widget: that sends them to the browser."""
 
-    gemini_key = st.session_state.get("gemini_key_input", "") or os.getenv("GEMINI_API_KEY", "")
-    try:
-        if not gemini_key:
-            gemini_key = st.secrets.get("GEMINI_API_KEY", "")
-    except Exception:
-        pass
+    def read(name):
+        value = os.getenv(name, "")
+        if not value:
+            try:
+                value = st.secrets.get(name, "")
+            except Exception:  # no secrets.toml
+                pass
+        return value
 
-    return groq_key, gemini_key
+    return read("GROQ_API_KEY"), read("GEMINI_API_KEY")
 
 
 pipeline = load_pipeline()
@@ -1012,22 +1009,6 @@ with st.sidebar:
 
     groq_k, gemini_k = get_api_keys()
 
-    st.text_input(
-        "Groq API key",
-        type="password",
-        key="groq_key_input",
-        value=groq_k if groq_k else "",
-        placeholder="Paste Groq key",
-        help="Uses openai/gpt-oss-20b for ultra-fast generation",
-    )
-    st.text_input(
-        "Gemini API key",
-        type="password",
-        key="gemini_key_input",
-        value=gemini_k if gemini_k else "",
-        placeholder="Optional fallback key",
-    )
-
     if groq_k:
         st.markdown(
             '<div class="key-line ok"><span class="key-dot"></span>Groq connected · gpt-oss-20b</div>',
@@ -1045,7 +1026,7 @@ with st.sidebar:
         )
     else:
         st.markdown(
-            '<div class="key-line bad"><span class="key-dot"></span>Add a key to start querying</div>',
+            '<div class="key-line bad"><span class="key-dot"></span>Assistant not configured</div>',
             unsafe_allow_html=True,
         )
 
@@ -1421,7 +1402,7 @@ with st.container(key="chat"):
     if question:
         groq_k, gemini_k = get_api_keys()
         if not groq_k and not gemini_k:
-            st.warning("Please provide a Groq or Gemini API key in the sidebar.", icon=":material/key:")
+            st.warning("The assistant isn't set up yet. The site owner needs to add an API key on the server.", icon=":material/key:")
             st.stop()
 
         st.session_state.messages.append({"role": "user", "content": question})
